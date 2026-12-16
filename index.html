@@ -335,33 +335,10 @@
         </div>
       </div>
 
-      <!-- Add Photo via Image URL -->
-      <div class="pt-2 border-t border-white/10">
-        <label class="block text-slate-300 mb-1.5">Add Photo Memory via URL</label>
-        <div class="space-y-2">
-          <input id="photo-url-input"
-                 type="url"
-                 placeholder="https://example.com/holiday-photo.jpg"
-                 class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white placeholder-slate-400 focus:outline-none focus:border-amber-300/70" />
-          <div class="flex gap-2">
-            <input id="photo-caption-input"
-                   type="text"
-                   maxlength="60"
-                   placeholder="Caption (optional)"
-                   class="flex-1 px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 text-white placeholder-slate-400 focus:outline-none focus:border-amber-300/70" />
-            <button id="add-photo-url-btn"
-                    type="button"
-                    class="px-3.5 py-1.5 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 font-medium whitespace-nowrap">
-              + Add URL
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- Quick Fallback & Audio Summary -->
       <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300/90">
         <span>Fallback: Drag/Scroll · Space toggles mode</span>
-        <span id="photo-count-label" class="text-amber-300 font-medium">6 Photos</span>
+        <span id="photo-count-label" class="text-amber-300 font-medium">10 Photos</span>
       </div>
     </div>
   </section>
@@ -388,7 +365,7 @@
           <p id="polaroid-caption" class="polaroid-caption-font italic text-lg text-slate-800 leading-snug">
             Winter Nights &amp; Lights
           </p>
-          <p id="polaroid-meta" class="text-[11px] text-slate-500 mt-0.5">December 24 · Photo 1 of 6</p>
+          <p id="polaroid-meta" class="text-[11px] text-slate-500 mt-0.5">December 24 · Photo 1 of 10</p>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="polaroid-prev-btn"
@@ -407,9 +384,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Hidden File Input for Uploading Photos -->
-  <input id="photo-upload-input" type="file" accept="image/*" multiple class="hidden" />
 
   <!-- Bottom Floating Control Bar -->
   <nav id="control-bar"
@@ -431,12 +405,6 @@
             class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
       <span>🖼️</span>
       <span>Polaroid</span>
-    </button>
-
-    <button id="btn-upload-photos" type="button"
-            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
-      <span>📤</span>
-      <span>Upload</span>
     </button>
 
     <button id="btn-audio" type="button"
@@ -461,9 +429,71 @@
   <script>
     /**
      * =========================================================================
+     * DANH SÁCH 10 ẢNH KỶ NIỆM (TỰ THAY ĐỔI TRỰC TIẾP TRONG CODE)
+     * -------------------------------------------------------------------------
+     * Hướng dẫn:
+     * - Thay giá trị `url` bằng link ảnh online (https://...) hoặc đường dẫn file
+     *   ảnh cùng thư mục (ví dụ: './images/anh1.jpg').
+     * - Thay `caption` (lời chú thích dưới ảnh Polaroid) và `date` (ngày tháng).
+     * - Hệ thống luôn hiển thị đúng 10 khung ảnh quay quanh cây thông 3D.
+     * =========================================================================
+     */
+    const PHOTO_LIST = [
+      {
+        url: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 1: Đêm Giáng Sinh ấm áp',
+        date: '24/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1543589077-47d81606c1bf?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 2: Ánh đèn bên cây thông Noel',
+        date: '24/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1513297887119-d46091b24bfa?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 3: Tuyết rơi đầu mùa',
+        date: '20/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1482517967863-00e15c9b44be?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 4: Phố đêm lung linh ánh vàng',
+        date: '22/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1576919228236-a097c32a5cd4?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 5: Hộp quà và những lời chúc',
+        date: '25/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1511268559489-34b624fbfcf5?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 6: Khoảnh khắc bên nhau',
+        date: '25/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1514897575457-c4db467cf78e?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 7: Tách cacao nóng ngày đông',
+        date: '26/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1544273677-c433136021d4?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 8: Ngôi sao trên đỉnh cây thông',
+        date: '27/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1513885535751-8b9238bd345a?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 9: Mùa lễ hội rực rỡ',
+        date: '29/12/2026'
+      },
+      {
+        url: 'https://images.unsplash.com/photo-1467810563316-b5476525c0f9?auto=format&fit=crop&w=900&q=80',
+        caption: 'Ảnh 10: Chào đón năm mới bình an',
+        date: '31/12/2026'
+      }
+    ];
+
+    /**
+     * =========================================================================
      * Interactive 3D Christmas Particle Tree & Photo Memory Studio
-     * Three.js particle tree + galaxy scatter + zoomed Polaroid inspection +
-     * Web Audio API gentle holiday chimes + MediaPipe Hands gesture tracking.
      * =========================================================================
      */
 
@@ -486,7 +516,7 @@
         }, duration);
       }
 
-      // ---------- Default Holiday Memory Cards ----------
+      // ---------- Fallback SVG Generator (nếu link ảnh lỗi/offline) ----------
       function makeHolidaySvgDataUrl(title, subtitle, bg1, bg2, accent) {
         const svg = `
           <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
@@ -502,56 +532,31 @@
             </defs>
             <rect width="800" height="600" fill="url(#g)"/>
             <rect width="800" height="600" fill="url(#glow)"/>
-            <circle cx="150" cy="120" r="3" fill="#fff8dc" opacity="0.8"/>
-            <circle cx="640" cy="110" r="4" fill="#ffd166" opacity="0.85"/>
-            <circle cx="690" cy="240" r="2.5" fill="#ffffff" opacity="0.7"/>
-            <circle cx="110" cy="390" r="3.5" fill="#ffd166" opacity="0.75"/>
-            <circle cx="580" cy="460" r="3" fill="#fff8dc" opacity="0.7"/>
             <polygon points="400,130 422,182 478,186 435,222 449,276 400,246 351,276 365,222 322,186 378,182" fill="${accent}" opacity="0.9"/>
-            <text x="400" y="355" text-anchor="middle" fill="#fff9e6" font-family="Georgia, serif" font-style="italic" font-size="40">${title}</text>
-            <text x="400" y="405" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="21" letter-spacing="2">${subtitle}</text>
+            <text x="400" y="355" text-anchor="middle" fill="#fff9e6" font-family="Georgia, serif" font-style="italic" font-size="38">${title}</text>
+            <text x="400" y="405" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="20" letter-spacing="2">${subtitle}</text>
           </svg>`;
         return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.trim());
       }
 
-      const defaultMemories = [
-        {
-          id: 'mem-1',
-          caption: 'First Snowfall & Lanterns',
-          date: 'December 24, 2026',
-          src: makeHolidaySvgDataUrl('First Snowfall & Lanterns', 'WARM DECEMBER NIGHTS', '#162447', '#0b1021', '#ffd166')
-        },
-        {
-          id: 'mem-2',
-          caption: 'Golden Wishes Under the Star',
-          date: 'Christmas Eve, 2026',
-          src: makeHolidaySvgDataUrl('Golden Wishes', 'STARLIGHT MEMORIES', '#2d142c', '#110818', '#ffb703')
-        },
-        {
-          id: 'mem-3',
-          caption: 'Hot Cocoa & Winter Laughs',
-          date: 'Holiday Cabin, 2026',
-          src: makeHolidaySvgDataUrl('Hot Cocoa & Laughs', 'COZY WINTER MOMENTS', '#132a13', '#07110a', '#ff7b54')
-        },
-        {
-          id: 'mem-4',
-          caption: 'City Lights & Sparklers',
-          date: 'Winter Promenade, 2026',
-          src: makeHolidaySvgDataUrl('City Lights & Sparklers', 'FESTIVE EVENINGS', '#1d2d44', '#090d16', '#72efdd')
-        },
-        {
-          id: 'mem-5',
-          caption: 'Wrapped in Joy & Cheer',
-          date: 'Christmas Morning, 2026',
-          src: makeHolidaySvgDataUrl('Joy & Winter Cheer', 'SEASON OF LIGHT', '#3b1c32', '#130914', '#ffd166')
-        },
-        {
-          id: 'mem-6',
-          caption: 'Into the New Year Together',
-          date: 'Midnight Countdown, 2026',
-          src: makeHolidaySvgDataUrl('New Year Glow', 'FOREVER & ALWAYS', '#102542', '#060c18', '#f77f00')
-        }
-      ];
+      // Chuẩn hóa đúng 10 ảnh từ PHOTO_LIST ở đầu file
+      const fixedTenMemories = Array.from({ length: 10 }, (_, idx) => {
+        const item = PHOTO_LIST[idx] || {};
+        return {
+          id: `mem-${idx + 1}`,
+          caption: item.caption || `Kỷ niệm Giáng Sinh #${idx + 1}`,
+          date: item.date || 'December 2026',
+          src:
+            item.url ||
+            makeHolidaySvgDataUrl(
+              `Holiday Memory #${idx + 1}`,
+              'MERRY CHRISTMAS',
+              '#162447',
+              '#0b1021',
+              '#ffd166'
+            )
+        };
+      });
 
       // ---------- Application State ----------
       const state = {
@@ -560,7 +565,7 @@
         zoomFactor: 0, // 0 = normal, 1 = zoomed photo state
         palette: 'classic', // 'classic' | 'amber' | 'festiveRed'
         greeting: 'Merry Christmas',
-        memories: [...defaultMemories],
+        memories: fixedTenMemories,
         activePhotoIndex: 0,
         isPolaroidOpen: false,
         audioPlaying: false,
@@ -576,7 +581,7 @@
         lastPointerY: 0,
         pointerDownPos: { x: 0, y: 0 },
         lastGestureActionTime: 0,
-        photoHandSide: 'Left', // 'Left' | 'Right' (user's physical hand in mirror view)
+        photoHandSide: 'Left', // 'Left' | 'Right'
         isPinchHoldingPhoto: false
       };
 
@@ -998,9 +1003,10 @@
       worldGroup.add(photoCardGroup);
 
       const textureLoader = new THREE.TextureLoader();
+      textureLoader.setCrossOrigin('anonymous');
       let photoCardEntries = [];
 
-      function createPhotoCardMaterial(src) {
+      function createPhotoCardMaterial(src, index) {
         const mat = new THREE.MeshBasicMaterial({
           color: 0xffffff,
           side: THREE.DoubleSide
@@ -1016,8 +1022,8 @@
           undefined,
           () => {
             const fbSrc = makeHolidaySvgDataUrl(
-              'Holiday Memory',
-              'TAP TO OPEN',
+              `Kỷ niệm #${index + 1}`,
+              'MERRY CHRISTMAS',
               '#1e293b',
               '#0f172a',
               '#ffd166'
@@ -1039,13 +1045,13 @@
         }
         photoCardEntries = [];
 
-        const count = state.memories.length;
+        const count = state.memories.length; // Cố định 10 ảnh
         const cardGeo = new THREE.PlaneGeometry(0.92, 0.72);
         const borderGeo = new THREE.PlaneGeometry(1.02, 0.92);
 
         for (let i = 0; i < count; i++) {
           const mem = state.memories[i];
-          const mat = createPhotoCardMaterial(mem.src);
+          const mat = createPhotoCardMaterial(mem.src, i);
           const photoMesh = new THREE.Mesh(cardGeo, mat);
           photoMesh.position.z = 0.02;
           photoMesh.userData = { photoIndex: i };
@@ -1071,14 +1077,13 @@
             photoMesh,
             frameMesh,
             index: i,
-            angleOffset: (i / Math.max(1, count)) * Math.PI * 2,
-            orbitRadius: 4.5 + (i % 2) * 0.72,
-            heightOffset: -1.5 + ((i * 1.15) % 4.4)
+            angleOffset: (i / count) * Math.PI * 2,
+            orbitRadius: 4.55 + (i % 2) * 0.75,
+            heightOffset: -1.65 + ((i * 0.85) % 4.4)
           });
         }
 
-        document.getElementById('photo-count-label').textContent =
-          `${count} ${count === 1 ? 'Photo' : 'Photos'}`;
+        document.getElementById('photo-count-label').textContent = `${count} Photos`;
       }
 
       applyPalette(state.palette);
@@ -1199,70 +1204,6 @@
 
       document.getElementById('btn-view-photos').addEventListener('click', () => {
         openPolaroidModal(state.activePhotoIndex);
-      });
-
-      // File Upload Handler
-      const photoUploadInput = document.getElementById('photo-upload-input');
-      document.getElementById('btn-upload-photos').addEventListener('click', () => {
-        photoUploadInput.click();
-      });
-
-      photoUploadInput.addEventListener('change', (e) => {
-        const files = Array.from(e.target.files || []);
-        if (!files.length) return;
-
-        let loadedCount = 0;
-        const newItems = [];
-
-        files.forEach((file, i) => {
-          if (!file.type.startsWith('image/')) return;
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
-            newItems.push({
-              id: `upload-${Date.now()}-${i}`,
-              caption: cleanName || 'Uploaded Memory',
-              date: 'Uploaded Photo',
-              src: ev.target.result
-            });
-            loadedCount++;
-            if (loadedCount === files.length) {
-              state.memories = [...newItems, ...state.memories];
-              state.activePhotoIndex = 0;
-              rebuildPhotoCards();
-              showToast(`Added ${newItems.length} photo${newItems.length > 1 ? 's' : ''}!`);
-              openPolaroidModal(0);
-            }
-          };
-          reader.readAsDataURL(file);
-        });
-
-        photoUploadInput.value = '';
-      });
-
-      // Add Photo via URL Handler
-      const photoUrlInput = document.getElementById('photo-url-input');
-      const photoCaptionInput = document.getElementById('photo-caption-input');
-
-      document.getElementById('add-photo-url-btn').addEventListener('click', () => {
-        const url = (photoUrlInput.value || '').trim();
-        if (!url) {
-          showToast('Please paste an image URL first.');
-          return;
-        }
-        const caption = (photoCaptionInput.value || '').trim() || 'Holiday Memory';
-        state.memories.unshift({
-          id: `url-${Date.now()}`,
-          caption,
-          date: 'Added via URL',
-          src: url
-        });
-        state.activePhotoIndex = 0;
-        rebuildPhotoCards();
-        photoUrlInput.value = '';
-        photoCaptionInput.value = '';
-        showToast('Photo memory added from URL!');
-        openPolaroidModal(0);
       });
 
       // Customize Drawer Controls
