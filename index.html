@@ -1,1 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas — Interactive 3D Particle Tree &amp; Memories</title>
 
+  <!-- Google Fonts: Inter + Great Vibes / Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- MediaPipe Hands (optional webcam hand gesture tracking) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(11, 16, 28, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 34%, #14203e 0%, #070b16 58%, #030408 100%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8fafc;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container.dragging {
+      cursor: grabbing;
+    }
+
+    /* Glowing calligraphic festive greeting at top */
+    #greeting-overlay {
+      position: fixed;
+      top: clamp(16px, 4vh, 42px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      pointer-events: none;
+      text-align: center;
+      width: min(92vw, 780px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    #greeting-overlay.dimmed {
+      opacity: 0.35;
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    .greeting-script {
+      font-family: 'Great Vibes', 'Playfair Display', cursive;
+      font-size: clamp(2.3rem, 6.2vw, 4.4rem);
+      line-height: 1.15;
+      letter-spacing: 0.02em;
+      color: #fff5d6;
+      text-shadow:
+        0 0 12px rgba(255, 214, 102, 0.85),
+        0 0 28px rgba(255, 179, 71, 0.55),
+        0 0 54px rgba(255, 120, 60, 0.35),
+        0 4px 16px rgba(0, 0, 0, 0.8);
+      animation: titlePulse 3.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes titlePulse {
+      0% {
+        filter: drop-shadow(0 0 8px rgba(255, 215, 120, 0.45));
+        transform: scale(0.99);
+      }
+      100% {
+        filter: drop-shadow(0 0 18px rgba(255, 225, 140, 0.85));
+        transform: scale(1.015);
+      }
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px) saturate(145%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .control-btn {
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.2s ease,
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease;
+    }
+
+    .control-btn:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .control-btn:active {
+      transform: translateY(0px) scale(0.97);
+    }
+
+    .control-btn.active {
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.28), rgba(255, 125, 84, 0.24));
+      border-color: rgba(255, 214, 112, 0.72);
+      box-shadow: 0 0 18px rgba(255, 200, 90, 0.26);
+      color: #fff3c8;
+    }
+
+    /* Polaroid Zoomed Photo Modal */
+    #polaroid-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(3, 6, 14, 0.74);
+      backdrop-filter: blur(11px);
+      -webkit-backdrop-filter: blur(11px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s ease;
+    }
+
+    #polaroid-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .polaroid-card {
+      background: #fcfaf4;
+      color: #1e2430;
+      padding: 14px 14px 22px 14px;
+      border-radius: 6px;
+      width: min(88vw, 410px);
+      box-shadow:
+        0 30px 75px rgba(0, 0, 0, 0.78),
+        0 0 44px rgba(255, 210, 110, 0.26);
+      transform: scale(0.76) rotate(-4deg);
+      transition: transform 0.4s cubic-bezier(0.2, 0.92, 0.25, 1.05);
+    }
+
+    #polaroid-modal.open .polaroid-card {
+      transform: scale(1) rotate(-1deg);
+    }
+
+    .polaroid-photo-wrap {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      border-radius: 3px;
+      background: #141926;
+      position: relative;
+    }
+
+    .polaroid-photo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .polaroid-caption-font {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Webcam PiP Box */
+    #webcam-box {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 25;
+      width: clamp(142px, 22vw, 200px);
+      border-radius: 16px;
+      overflow: hidden;
+      display: none;
+    }
+
+    #webcam-box.visible {
+      display: block;
+    }
+
+    #webcam-video {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      transform: scaleX(-1);
+      display: block;
+      background: #070b14;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport Container -->
+  <div id="canvas-container" aria-label="Interactive 3D Christmas Tree Scene"></div>
+
+  <!-- Top Festive Greeting & State Badge -->
+  <header id="greeting-overlay">
+    <div id="greeting-text" class="greeting-script">Merry Christmas</div>
+    <div id="state-badge"
+         class="mt-1 inline-flex items-center gap-2 px-3 py-0.5 rounded-full text-[11px] font-medium tracking-wider uppercase bg-white/10 border border-white/15 text-amber-100/90 backdrop-blur-md">
+      <span id="state-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+      <span id="state-label">State: Tree · Drag to Orbit · Click Photo</span>
+    </div>
+  </header>
+
+  <!-- Webcam Hand Tracking Preview Box -->
+  <aside id="webcam-box" class="glass-panel p-1.5">
+    <div class="relative rounded-xl overflow-hidden">
+      <video id="webcam-video" playsinline muted></video>
+      <div class="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between px-2 py-0.5 rounded-md bg-black/75 text-[10px] text-amber-200">
+        <span id="gesture-readout" class="truncate">Đang quét 2 tay...</span>
+        <button id="close-webcam-btn" type="button" class="text-white/75 hover:text-white font-bold ml-1" title="Tắt Webcam">✕</button>
+      </div>
+    </div>
+    <div class="mt-1.5 px-1 text-[10px] leading-snug text-slate-300/95 space-y-1">
+      <div class="flex items-center justify-between gap-1 bg-white/5 px-1.5 py-1 rounded-lg border border-white/10">
+        <span id="hud-hand-role-label" class="text-amber-200 font-medium truncate">Tay ảnh: Tay trái</span>
+        <button id="hud-swap-hands-btn" type="button"
+                class="px-1.5 py-0.5 rounded bg-amber-400/25 hover:bg-amber-400/40 text-amber-100 border border-amber-300/40 text-[9px] font-semibold shrink-0">
+          Đổi tay
+        </button>
+      </div>
+      <div id="hud-scene-hand-status" class="text-emerald-300/95">🎄 Tay cây: Chờ nhận diện...</div>
+      <div id="hud-photo-hand-status" class="text-sky-300/95">🖼️ Tay ảnh: Chụm mở / Thả đóng</div>
+    </div>
+  </aside>
+
+  <!-- Non-blocking Toast Banner -->
+  <div id="toast-banner"
+       class="fixed top-24 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full glass-panel text-xs sm:text-sm text-amber-100 opacity-0 pointer-events-none transition-all duration-300 -translate-y-2 max-w-[90vw] text-center">
+  </div>
+
+  <!-- Collapsible Customization Drawer -->
+  <section id="customize-drawer"
+           class="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 w-[min(94vw,460px)] max-h-[72vh] overflow-y-auto glass-panel rounded-2xl p-4 hidden">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-sm font-semibold text-amber-200 tracking-wide">Customize Tree &amp; Memories</h2>
+      <button id="close-customize-btn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200">
+        Close
+      </button>
+    </div>
+
+    <div class="space-y-3.5 text-xs">
+      <!-- Greeting Text -->
+      <div>
+        <label for="greeting-input" class="block text-slate-300 mb-1">Top Greeting Text</label>
+        <div class="flex gap-2">
+          <input id="greeting-input"
+                 type="text"
+                 maxlength="48"
+                 value="Merry Christmas"
+                 placeholder="Merry Christmas"
+                 class="flex-1 px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white placeholder-slate-400 focus:outline-none focus:border-amber-300/70" />
+          <button id="preset-greeting-btn" type="button"
+                  class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 text-amber-200 whitespace-nowrap">
+            Presets
+          </button>
+        </div>
+      </div>
+
+      <!-- Color Palette / Theme -->
+      <div>
+        <span class="block text-slate-300 mb-1.5">Color Palette Theme</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-palette="classic"
+                  class="palette-option py-2 px-2 rounded-xl border border-amber-300/60 bg-amber-400/15 text-amber-100 font-medium text-center leading-tight">
+            🎄 Classic Gold &amp; Emerald
+          </button>
+          <button type="button" data-palette="amber"
+                  class="palette-option py-2 px-2 rounded-xl border border-white/15 bg-white/5 text-slate-200 font-medium text-center leading-tight">
+            ✨ Warm Amber &amp; Gold
+          </button>
+          <button type="button" data-palette="festiveRed"
+                  class="palette-option py-2 px-2 rounded-xl border border-white/15 bg-white/5 text-slate-200 font-medium text-center leading-tight">
+            ❤️ Festive Red &amp; Gold
+          </button>
+        </div>
+      </div>
+
+      <!-- Hand Assignment Selector -->
+      <div class="pt-2 border-t border-white/10">
+        <span class="block text-slate-300 mb-1.5">Phân công 2 tay điều khiển (Webcam)</span>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-photo-hand="Left"
+                  class="hand-role-option py-2 px-2 rounded-xl border border-amber-300/60 bg-amber-400/15 text-amber-100 font-medium text-center leading-tight">
+            👈 Tay trái mở/đóng ảnh<br><span class="text-[10px] opacity-80">(Tay phải xoay &amp; cây)</span>
+          </button>
+          <button type="button" data-photo-hand="Right"
+                  class="hand-role-option py-2 px-2 rounded-xl border border-white/15 bg-white/5 text-slate-200 font-medium text-center leading-tight">
+            👉 Tay phải mở/đóng ảnh<br><span class="text-[10px] opacity-80">(Tay trái xoay &amp; cây)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Add Photo via Image URL -->
+      <div class="pt-2 border-t border-white/10">
+        <label class="block text-slate-300 mb-1.5">Add Photo Memory via URL</label>
+        <div class="space-y-2">
+          <input id="photo-url-input"
+                 type="url"
+                 placeholder="https://example.com/holiday-photo.jpg"
+                 class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-white placeholder-slate-400 focus:outline-none focus:border-amber-300/70" />
+          <div class="flex gap-2">
+            <input id="photo-caption-input"
+                   type="text"
+                   maxlength="60"
+                   placeholder="Caption (optional)"
+                   class="flex-1 px-3 py-1.5 rounded-xl bg-black/40 border border-white/15 text-white placeholder-slate-400 focus:outline-none focus:border-amber-300/70" />
+            <button id="add-photo-url-btn"
+                    type="button"
+                    class="px-3.5 py-1.5 rounded-xl bg-amber-400/25 hover:bg-amber-400/35 border border-amber-300/50 text-amber-100 font-medium whitespace-nowrap">
+              + Add URL
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Fallback & Audio Summary -->
+      <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300/90">
+        <span>Fallback: Drag/Scroll · Space toggles mode</span>
+        <span id="photo-count-label" class="text-amber-300 font-medium">6 Photos</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Polaroid Zoomed Photo Modal -->
+  <div id="polaroid-modal" role="dialog" aria-modal="true" aria-labelledby="polaroid-caption">
+    <div class="polaroid-card relative">
+      <button id="polaroid-close-btn"
+              type="button"
+              aria-label="Close photo"
+              class="absolute -top-3 -right-3 w-8 h-8 rounded-full bg-slate-900 text-white border border-white/25 shadow-lg flex items-center justify-center text-sm hover:bg-rose-600 transition">
+        ✕
+      </button>
+
+      <div class="polaroid-photo-wrap">
+        <img id="polaroid-img"
+             src=""
+             alt="Memory photo"
+             onerror="this.onerror=null; this.src='https://placehold.co/800x600/182238/ffd166?text=Holiday+Memory';" />
+      </div>
+
+      <div class="mt-3.5 px-1 flex items-center justify-between gap-2">
+        <div>
+          <p id="polaroid-caption" class="polaroid-caption-font italic text-lg text-slate-800 leading-snug">
+            Winter Nights &amp; Lights
+          </p>
+          <p id="polaroid-meta" class="text-[11px] text-slate-500 mt-0.5">December 24 · Photo 1 of 6</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="polaroid-prev-btn"
+                  type="button"
+                  aria-label="Previous photo"
+                  class="w-9 h-9 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold flex items-center justify-center transition">
+            ←
+          </button>
+          <button id="polaroid-next-btn"
+                  type="button"
+                  aria-label="Next photo"
+                  class="w-9 h-9 rounded-full bg-amber-400 hover:bg-amber-500 text-slate-950 font-bold flex items-center justify-center transition shadow">
+            →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for Uploading Photos -->
+  <input id="photo-upload-input" type="file" accept="image/*" multiple class="hidden" />
+
+  <!-- Bottom Floating Control Bar -->
+  <nav id="control-bar"
+       aria-label="Scene Controls"
+       class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-[96vw] glass-panel rounded-2xl px-2 py-2 sm:px-3 sm:py-2.5 flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
+    <button id="btn-tree-mode" type="button"
+            class="control-btn active px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span>🎄</span>
+      <span>Tree</span>
+    </button>
+
+    <button id="btn-scatter-mode" type="button"
+            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span>✨</span>
+      <span>Galaxy</span>
+    </button>
+
+    <button id="btn-view-photos" type="button"
+            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span>🖼️</span>
+      <span>Polaroid</span>
+    </button>
+
+    <button id="btn-upload-photos" type="button"
+            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span>📤</span>
+      <span>Upload</span>
+    </button>
+
+    <button id="btn-audio" type="button"
+            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span id="audio-icon">🔇</span>
+      <span id="audio-label">Music</span>
+    </button>
+
+    <button id="btn-webcam" type="button"
+            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span>🖐️</span>
+      <span>Gestures</span>
+    </button>
+
+    <button id="btn-theme-customize" type="button"
+            class="control-btn px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5">
+      <span>🎨</span>
+      <span>Customize</span>
+    </button>
+  </nav>
+
+  <script>
+    /**
+     * =========================================================================
+     * Interactive 3D Christmas Particle Tree & Photo Memory Studio
+     * Three.js particle tree + galaxy scatter + zoomed Polaroid inspection +
+     * Web Audio API gentle holiday chimes + MediaPipe Hands gesture tracking.
+     * =========================================================================
+     */
+
+    (function () {
+      'use strict';
+
+      // ---------- Non-blocking Toast Notification ----------
+      let toastTimer = null;
+      function showToast(message, duration = 2800) {
+        const banner = document.getElementById('toast-banner');
+        if (!banner) return;
+        banner.textContent = message;
+        banner.classList.remove('opacity-0', '-translate-y-2');
+        banner.classList.add('opacity-100', 'translate-y-0');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.classList.remove('opacity-100', 'translate-y-0');
+          banner.classList.add('opacity-0', '-translate-y-2');
+        }, duration);
+      }
+
+      // ---------- Default Holiday Memory Cards ----------
+      function makeHolidaySvgDataUrl(title, subtitle, bg1, bg2, accent) {
+        const svg = `
+          <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+            <defs>
+              <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${bg1}"/>
+                <stop offset="100%" stop-color="${bg2}"/>
+              </linearGradient>
+              <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+                <stop offset="0%" stop-color="${accent}" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="${bg2}" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect width="800" height="600" fill="url(#g)"/>
+            <rect width="800" height="600" fill="url(#glow)"/>
+            <circle cx="150" cy="120" r="3" fill="#fff8dc" opacity="0.8"/>
+            <circle cx="640" cy="110" r="4" fill="#ffd166" opacity="0.85"/>
+            <circle cx="690" cy="240" r="2.5" fill="#ffffff" opacity="0.7"/>
+            <circle cx="110" cy="390" r="3.5" fill="#ffd166" opacity="0.75"/>
+            <circle cx="580" cy="460" r="3" fill="#fff8dc" opacity="0.7"/>
+            <polygon points="400,130 422,182 478,186 435,222 449,276 400,246 351,276 365,222 322,186 378,182" fill="${accent}" opacity="0.9"/>
+            <text x="400" y="355" text-anchor="middle" fill="#fff9e6" font-family="Georgia, serif" font-style="italic" font-size="40">${title}</text>
+            <text x="400" y="405" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="21" letter-spacing="2">${subtitle}</text>
+          </svg>`;
+        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg.trim());
+      }
+
+      const defaultMemories = [
+        {
+          id: 'mem-1',
+          caption: 'First Snowfall & Lanterns',
+          date: 'December 24, 2026',
+          src: makeHolidaySvgDataUrl('First Snowfall & Lanterns', 'WARM DECEMBER NIGHTS', '#162447', '#0b1021', '#ffd166')
+        },
+        {
+          id: 'mem-2',
+          caption: 'Golden Wishes Under the Star',
+          date: 'Christmas Eve, 2026',
+          src: makeHolidaySvgDataUrl('Golden Wishes', 'STARLIGHT MEMORIES', '#2d142c', '#110818', '#ffb703')
+        },
+        {
+          id: 'mem-3',
+          caption: 'Hot Cocoa & Winter Laughs',
+          date: 'Holiday Cabin, 2026',
+          src: makeHolidaySvgDataUrl('Hot Cocoa & Laughs', 'COZY WINTER MOMENTS', '#132a13', '#07110a', '#ff7b54')
+        },
+        {
+          id: 'mem-4',
+          caption: 'City Lights & Sparklers',
+          date: 'Winter Promenade, 2026',
+          src: makeHolidaySvgDataUrl('City Lights & Sparklers', 'FESTIVE EVENINGS', '#1d2d44', '#090d16', '#72efdd')
+        },
+        {
+          id: 'mem-5',
+          caption: 'Wrapped in Joy & Cheer',
+          date: 'Christmas Morning, 2026',
+          src: makeHolidaySvgDataUrl('Joy & Winter Cheer', 'SEASON OF LIGHT', '#3b1c32', '#130914', '#ffd166')
+        },
+        {
+          id: 'mem-6',
+          caption: 'Into the New Year Together',
+          date: 'Midnight Countdown, 2026',
+          src: makeHolidaySvgDataUrl('New Year Glow', 'FOREVER & ALWAYS', '#102542', '#060c18', '#f77f00')
+        }
+      ];
+
+      // ---------- Application State ----------
+      const state = {
+        mode: 'tree', // 'tree' | 'scatter'
+        scatterFactor: 0, // 0 = compact tree, 1 = scattered galaxy
+        zoomFactor: 0, // 0 = normal, 1 = zoomed photo state
+        palette: 'classic', // 'classic' | 'amber' | 'festiveRed'
+        greeting: 'Merry Christmas',
+        memories: [...defaultMemories],
+        activePhotoIndex: 0,
+        isPolaroidOpen: false,
+        audioPlaying: false,
+        webcamEnabled: false,
+        targetYaw: 0.25,
+        targetPitch: 0.12,
+        currentYaw: 0.25,
+        currentPitch: 0.12,
+        targetZoom: 14.5,
+        currentZoom: 14.5,
+        isDragging: false,
+        lastPointerX: 0,
+        lastPointerY: 0,
+        pointerDownPos: { x: 0, y: 0 },
+        lastGestureActionTime: 0,
+        photoHandSide: 'Left', // 'Left' | 'Right' (user's physical hand in mirror view)
+        isPinchHoldingPhoto: false
+      };
+
+      // ---------- Requested Color Palettes ----------
+      const palettes = {
+        classic: {
+          name: 'Classic Gold & Emerald',
+          treeColors: [
+            0x10b981, 0x22c55e, 0x059669, 0x34d399, // Emerald foliage
+            0xffd166, 0xffb703, 0xffe66d, 0xfef08a  // Classic gold lights
+          ],
+          ornamentColors: [0xffd166, 0x10b981, 0xffbe0b, 0x34d399, 0xfff3b0],
+          starColor: 0xffe066,
+          starEmissive: 0xffaa00
+        },
+        amber: {
+          name: 'Warm Amber & Gold',
+          treeColors: [
+            0xf59e0b, 0xfbbf24, 0xd97706, 0xffb703,
+            0xffd166, 0xfde68a, 0xea580c, 0xfffbeb
+          ],
+          ornamentColors: [0xffb703, 0xf59e0b, 0xffe66d, 0xfb923c, 0xfef08a],
+          starColor: 0xfff3b0,
+          starEmissive: 0xf59e0b
+        },
+        festiveRed: {
+          name: 'Festive Red & Gold',
+          treeColors: [
+            0xef4444, 0xe11d48, 0xf43f5e, 0xdc2626,
+            0xffd166, 0xffb703, 0xffe66d, 0xfffbeb
+          ],
+          ornamentColors: [0xef4444, 0xffd166, 0xf43f5e, 0xffb703, 0xffe66d],
+          starColor: 0xffe066,
+          starEmissive: 0xff9f1c
+        }
+      };
+
+      // ---------- Web Audio API Synthesized Holiday Chimes / Music ----------
+      const holidayAudio = {
+        ctx: null,
+        timerId: null,
+        stepIndex: 0,
+        // Gentle carol-inspired bell/music-box note frequencies (Hz)
+        notes: [
+          523.25, 659.25, 783.99, 659.25, // C5 E5 G5 E5
+          587.33, 698.46, 880.00, 783.99, // D5 F5 A5 G5
+          659.25, 783.99, 1046.50, 880.00, // E5 G5 C6 A5
+          783.99, 659.25, 587.33, 523.25  // G5 E5 D5 C5
+        ],
+        playBellNote(freq) {
+          if (!this.ctx || !state.audioPlaying) return;
+          const now = this.ctx.currentTime;
+
+          const osc = this.ctx.createOscillator();
+          const overtone = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+
+          overtone.type = 'triangle';
+          overtone.frequency.setValueAtTime(freq * 2, now);
+
+          const overtoneGain = this.ctx.createGain();
+          overtoneGain.gain.setValueAtTime(0.015, now);
+          overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.055, now + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+          osc.connect(gain);
+          overtone.connect(overtoneGain);
+          overtoneGain.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          overtone.start(now);
+          osc.stop(now + 1.4);
+          overtone.stop(now + 0.7);
+        },
+        start() {
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) {
+              showToast('Web Audio API not supported in this browser.');
+              return;
+            }
+            if (!this.ctx) {
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            state.audioPlaying = true;
+            updateAudioButtonUI();
+            this.playBellNote(this.notes[this.stepIndex % this.notes.length]);
+            this.stepIndex++;
+            this.timerId = setInterval(() => {
+              if (!state.audioPlaying) return;
+              this.playBellNote(this.notes[this.stepIndex % this.notes.length]);
+              this.stepIndex++;
+            }, 520);
+            showToast('Holiday chimes playing');
+          } catch (_) {
+            showToast('Unable to start audio right now.');
+          }
+        },
+        stop() {
+          state.audioPlaying = false;
+          if (this.timerId) {
+            clearInterval(this.timerId);
+            this.timerId = null;
+          }
+          updateAudioButtonUI();
+          showToast('Holiday chimes paused');
+        },
+        toggle() {
+          if (state.audioPlaying) this.stop();
+          else this.start();
+        }
+      };
+
+      function updateAudioButtonUI() {
+        const btnAudio = document.getElementById('btn-audio');
+        const icon = document.getElementById('audio-icon');
+        const label = document.getElementById('audio-label');
+        if (state.audioPlaying) {
+          btnAudio.classList.add('active');
+          icon.textContent = '🎵';
+          label.textContent = 'Pause';
+        } else {
+          btnAudio.classList.remove('active');
+          icon.textContent = '🔇';
+          label.textContent = 'Music';
+        }
+      }
+
+      document.getElementById('btn-audio').addEventListener('click', () => {
+        holidayAudio.toggle();
+      });
+
+      // ---------- Three.js Scene Setup ----------
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x060913, 0.02);
+
+      const camera = new THREE.PerspectiveCamera(
+        48,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        140
+      );
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.2;
+      container.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xdbeafe, 0.78));
+      const warmLight = new THREE.PointLight(0xffcf70, 2.5, 45);
+      warmLight.position.set(0, 4.5, 4);
+      scene.add(warmLight);
+
+      const rimLight = new THREE.PointLight(0x60a5fa, 1.25, 45);
+      rimLight.position.set(-7, 2, -6);
+      scene.add(rimLight);
+
+      function createGlowParticleTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        grad.addColorStop(0.28, 'rgba(255, 255, 255, 0.85)');
+        grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.22)');
+        grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 64);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const glowTexture = createGlowParticleTexture();
+      const worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+
+      // ---------- 1. 3D Particle Christmas Tree & Galaxy Scatter ----------
+      const PARTICLE_COUNT = 3800;
+      const treePositions = new Float32Array(PARTICLE_COUNT * 3);
+      const scatterPositions = new Float32Array(PARTICLE_COUNT * 3);
+      const currentPositions = new Float32Array(PARTICLE_COUNT * 3);
+      const particleColors = new Float32Array(PARTICLE_COUNT * 3);
+      const particlePhases = new Float32Array(PARTICLE_COUNT);
+
+      const treeHeight = 8.4;
+      const treeBaseRadius = 3.65;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const t = Math.pow(Math.random(), 0.88);
+        const y = -3.7 + t * treeHeight;
+        const tierWave = 1 + 0.08 * Math.sin(t * Math.PI * 11);
+        const coneRadius = (1 - t * 0.96) * treeBaseRadius * tierWave;
+
+        const isSpiral = i % 9 === 0;
+        let r, angle;
+        if (isSpiral) {
+          r = coneRadius * 1.03;
+          angle = t * Math.PI * 13 + (i % 3) * ((Math.PI * 2) / 3);
+        } else {
+          const shellBias = Math.pow(Math.random(), 0.42);
+          r = coneRadius * shellBias;
+          angle = Math.random() * Math.PI * 2;
+        }
+
+        const tx = Math.cos(angle) * r;
+        const tz = Math.sin(angle) * r;
+
+        treePositions[i * 3] = tx;
+        treePositions[i * 3 + 1] = y;
+        treePositions[i * 3 + 2] = tz;
+
+        const gRadius = 4.8 + Math.random() * 14.5;
+        const gTheta = Math.random() * Math.PI * 2;
+        const gPhi = Math.acos(2 * Math.random() - 1);
+        scatterPositions[i * 3] = gRadius * Math.sin(gPhi) * Math.cos(gTheta);
+        scatterPositions[i * 3 + 1] = gRadius * Math.cos(gPhi) * 0.65;
+        scatterPositions[i * 3 + 2] = gRadius * Math.sin(gPhi) * Math.sin(gTheta);
+
+        currentPositions[i * 3] = tx;
+        currentPositions[i * 3 + 1] = y;
+        currentPositions[i * 3 + 2] = tz;
+
+        particlePhases[i] = Math.random() * Math.PI * 2;
+      }
+
+      // ---------- 2. Ornaments & Top Star ----------
+      const ORNAMENT_COUNT = 34;
+      const ornamentMeshes = [];
+      const ornamentData = [];
+      const sphereGeo = new THREE.SphereGeometry(0.145, 16, 16);
+
+      for (let i = 0; i < ORNAMENT_COUNT; i++) {
+        const t = 0.12 + (i / ORNAMENT_COUNT) * 0.78;
+        const y = -3.6 + t * treeHeight;
+        const r = (1 - t * 0.94) * (treeBaseRadius * 0.96);
+        const angle = i * 2.39996;
+        const tx = Math.cos(angle) * r;
+        const tz = Math.sin(angle) * r;
+
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffd166,
+          emissive: 0xff9f1c,
+          emissiveIntensity: 0.55,
+          roughness: 0.2,
+          metalness: 0.75
+        });
+
+        const mesh = new THREE.Mesh(sphereGeo, mat);
+        mesh.position.set(tx, y, tz);
+        worldGroup.add(mesh);
+        ornamentMeshes.push(mesh);
+
+        ornamentData.push({
+          treePos: new THREE.Vector3(tx, y, tz),
+          scatterPos: new THREE.Vector3(
+            (Math.random() - 0.5) * 20,
+            (Math.random() - 0.5) * 12,
+            (Math.random() - 0.5) * 20
+          ),
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function createStarGeometry(outerR = 0.62, innerR = 0.26, depth = 0.18) {
+        const shape = new THREE.Shape();
+        const points = 5;
+        for (let i = 0; i < points * 2; i++) {
+          const radius = i % 2 === 0 ? outerR : innerR;
+          const a = (i * Math.PI) / points - Math.PI / 2;
+          const x = Math.cos(a) * radius;
+          const y = Math.sin(a) * radius;
+          if (i === 0) shape.moveTo(x, y);
+          else shape.lineTo(x, y);
+        }
+        shape.closePath();
+
+        const geom = new THREE.ExtrudeGeometry(shape, {
+          depth,
+          bevelEnabled: true,
+          bevelSegments: 2,
+          steps: 1,
+          bevelSize: 0.05,
+          bevelThickness: 0.05
+        });
+        geom.center();
+        return geom;
+      }
+
+      const starMesh = new THREE.Mesh(
+        createStarGeometry(),
+        new THREE.MeshStandardMaterial({
+          color: 0xffe066,
+          emissive: 0xffaa00,
+          emissiveIntensity: 1.1,
+          roughness: 0.15,
+          metalness: 0.85
+        })
+      );
+      const starTreePos = new THREE.Vector3(0, -3.7 + treeHeight + 0.45, 0);
+      const starScatterPos = new THREE.Vector3(0, 6.2, -3);
+      starMesh.position.copy(starTreePos);
+      worldGroup.add(starMesh);
+
+      const starHalo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTexture,
+          color: 0xffe58f,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      starHalo.scale.set(2.4, 2.4, 1);
+      starMesh.add(starHalo);
+
+      const particleGeometry = new THREE.BufferGeometry();
+      particleGeometry.setAttribute('position', new THREE.BufferAttribute(currentPositions, 3));
+      particleGeometry.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+      const particleMaterial = new THREE.PointsMaterial({
+        size: 0.165,
+        map: glowTexture,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.94,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        sizeAttenuation: true
+      });
+
+      const treePoints = new THREE.Points(particleGeometry, particleMaterial);
+      worldGroup.add(treePoints);
+
+      function applyPalette(paletteKey) {
+        const pal = palettes[paletteKey] || palettes.classic;
+        const tempColor = new THREE.Color();
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const isSpiral = i % 9 === 0;
+          const hex = isSpiral ? pal.starColor : pal.treeColors[i % pal.treeColors.length];
+          tempColor.setHex(hex);
+          const shade = 0.84 + 0.25 * ((i % 17) / 17);
+          particleColors[i * 3] = Math.min(1, tempColor.r * shade);
+          particleColors[i * 3 + 1] = Math.min(1, tempColor.g * shade);
+          particleColors[i * 3 + 2] = Math.min(1, tempColor.b * shade);
+        }
+        particleGeometry.attributes.color.needsUpdate = true;
+
+        ornamentMeshes.forEach((mesh, idx) => {
+          const hex = pal.ornamentColors[idx % pal.ornamentColors.length];
+          mesh.material.color.setHex(hex);
+          mesh.material.emissive.setHex(hex);
+        });
+
+        starMesh.material.color.setHex(pal.starColor);
+        starMesh.material.emissive.setHex(pal.starEmissive);
+      }
+
+      // ---------- 3. Twinkling Space Background Stars ----------
+      const STARFIELD_COUNT = 1200;
+      const starfieldPositions = new Float32Array(STARFIELD_COUNT * 3);
+      const starfieldColors = new Float32Array(STARFIELD_COUNT * 3);
+      const starfieldPhases = new Float32Array(STARFIELD_COUNT);
+      const starColorObj = new THREE.Color();
+
+      for (let i = 0; i < STARFIELD_COUNT; i++) {
+        starfieldPositions[i * 3] = (Math.random() - 0.5) * 70;
+        starfieldPositions[i * 3 + 1] = (Math.random() - 0.5) * 44;
+        starfieldPositions[i * 3 + 2] = (Math.random() - 0.5) * 70;
+
+        const tint = i % 4 === 0 ? 0xffdf9e : i % 5 === 0 ? 0xbae6fd : 0xf8fafc;
+        starColorObj.setHex(tint);
+        starfieldColors[i * 3] = starColorObj.r;
+        starfieldColors[i * 3 + 1] = starColorObj.g;
+        starfieldColors[i * 3 + 2] = starColorObj.b;
+        starfieldPhases[i] = Math.random() * Math.PI * 2;
+      }
+
+      const starfieldGeo = new THREE.BufferGeometry();
+      starfieldGeo.setAttribute('position', new THREE.BufferAttribute(starfieldPositions, 3));
+      starfieldGeo.setAttribute('color', new THREE.BufferAttribute(starfieldColors, 3));
+
+      const starfieldPoints = new THREE.Points(
+        starfieldGeo,
+        new THREE.PointsMaterial({
+          size: 0.12,
+          map: glowTexture,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      scene.add(starfieldPoints);
+
+      // ---------- 4. Orbiting Photo Memory Cards ----------
+      const photoCardGroup = new THREE.Group();
+      worldGroup.add(photoCardGroup);
+
+      const textureLoader = new THREE.TextureLoader();
+      let photoCardEntries = [];
+
+      function createPhotoCardMaterial(src) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          side: THREE.DoubleSide
+        });
+
+        textureLoader.load(
+          src,
+          (tex) => {
+            tex.encoding = THREE.sRGBEncoding;
+            mat.map = tex;
+            mat.needsUpdate = true;
+          },
+          undefined,
+          () => {
+            const fbSrc = makeHolidaySvgDataUrl(
+              'Holiday Memory',
+              'TAP TO OPEN',
+              '#1e293b',
+              '#0f172a',
+              '#ffd166'
+            );
+            textureLoader.load(fbSrc, (fbTex) => {
+              fbTex.encoding = THREE.sRGBEncoding;
+              mat.map = fbTex;
+              mat.needsUpdate = true;
+            });
+          }
+        );
+
+        return mat;
+      }
+
+      function rebuildPhotoCards() {
+        while (photoCardGroup.children.length > 0) {
+          photoCardGroup.remove(photoCardGroup.children[0]);
+        }
+        photoCardEntries = [];
+
+        const count = state.memories.length;
+        const cardGeo = new THREE.PlaneGeometry(0.92, 0.72);
+        const borderGeo = new THREE.PlaneGeometry(1.02, 0.92);
+
+        for (let i = 0; i < count; i++) {
+          const mem = state.memories[i];
+          const mat = createPhotoCardMaterial(mem.src);
+          const photoMesh = new THREE.Mesh(cardGeo, mat);
+          photoMesh.position.z = 0.02;
+          photoMesh.userData = { photoIndex: i };
+
+          const frameMesh = new THREE.Mesh(
+            borderGeo,
+            new THREE.MeshBasicMaterial({
+              color: 0xfcfaf4,
+              side: THREE.DoubleSide
+            })
+          );
+          frameMesh.userData = { photoIndex: i };
+
+          const cardHolder = new THREE.Group();
+          cardHolder.add(frameMesh);
+          cardHolder.add(photoMesh);
+          cardHolder.userData = { photoIndex: i };
+
+          photoCardGroup.add(cardHolder);
+
+          photoCardEntries.push({
+            holder: cardHolder,
+            photoMesh,
+            frameMesh,
+            index: i,
+            angleOffset: (i / Math.max(1, count)) * Math.PI * 2,
+            orbitRadius: 4.5 + (i % 2) * 0.72,
+            heightOffset: -1.5 + ((i * 1.15) % 4.4)
+          });
+        }
+
+        document.getElementById('photo-count-label').textContent =
+          `${count} ${count === 1 ? 'Photo' : 'Photos'}`;
+      }
+
+      applyPalette(state.palette);
+      rebuildPhotoCards();
+
+      // ---------- Raycasting & Polaroid Zoom State ----------
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+      const greetingOverlay = document.getElementById('greeting-overlay');
+      const stateBadgeLabel = document.getElementById('state-label');
+      const stateBadgeDot = document.getElementById('state-dot');
+
+      function updateStateBadge() {
+        if (state.isPolaroidOpen) {
+          stateBadgeLabel.textContent = 'State: Zoomed Photo · Polaroid View';
+          stateBadgeDot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+          greetingOverlay.classList.add('dimmed');
+        } else if (state.mode === 'scatter') {
+          stateBadgeLabel.textContent = 'State: Galaxy Scatter · Open Space';
+          stateBadgeDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+          greetingOverlay.classList.remove('dimmed');
+        } else {
+          stateBadgeLabel.textContent = 'State: Tree · Drag to Orbit · Click Photo';
+          stateBadgeDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          greetingOverlay.classList.remove('dimmed');
+        }
+      }
+
+      function pickPhotoCardAt(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointerNDC, camera);
+        const targets = photoCardEntries.flatMap((e) => [e.photoMesh, e.frameMesh]);
+        const hits = raycaster.intersectObjects(targets, false);
+        if (hits.length > 0) {
+          const idx = hits[0].object.userData.photoIndex;
+          if (typeof idx === 'number') {
+            openPolaroidModal(idx);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      const polaroidModal = document.getElementById('polaroid-modal');
+      const polaroidImg = document.getElementById('polaroid-img');
+      const polaroidCaption = document.getElementById('polaroid-caption');
+      const polaroidMeta = document.getElementById('polaroid-meta');
+
+      function renderPolaroidSlide() {
+        if (!state.memories.length) return;
+        const idx =
+          ((state.activePhotoIndex % state.memories.length) + state.memories.length) %
+          state.memories.length;
+        state.activePhotoIndex = idx;
+        const mem = state.memories[idx];
+
+        polaroidImg.src = mem.src;
+        polaroidImg.alt = mem.caption || `Memory ${idx + 1}`;
+        polaroidCaption.textContent = mem.caption || `Holiday Memory #${idx + 1}`;
+        polaroidMeta.textContent = `${mem.date || 'Festive Memory'} · Photo ${idx + 1} of ${state.memories.length}`;
+      }
+
+      function openPolaroidModal(index) {
+        if (!state.memories.length) {
+          showToast('No photos yet — upload or add a photo URL first!');
+          return;
+        }
+        if (typeof index === 'number') {
+          state.activePhotoIndex = index;
+        }
+        renderPolaroidSlide();
+        state.isPolaroidOpen = true;
+        polaroidModal.classList.add('open');
+        updateStateBadge();
+      }
+
+      function closePolaroidModal() {
+        state.isPolaroidOpen = false;
+        polaroidModal.classList.remove('open');
+        updateStateBadge();
+      }
+
+      function cyclePolaroidPhoto(delta) {
+        if (!state.memories.length) return;
+        state.activePhotoIndex =
+          (state.activePhotoIndex + delta + state.memories.length) % state.memories.length;
+        renderPolaroidSlide();
+      }
+
+      document.getElementById('polaroid-close-btn').addEventListener('click', closePolaroidModal);
+      document.getElementById('polaroid-prev-btn').addEventListener('click', () => cyclePolaroidPhoto(-1));
+      document.getElementById('polaroid-next-btn').addEventListener('click', () => cyclePolaroidPhoto(1));
+      polaroidModal.addEventListener('click', (e) => {
+        if (e.target === polaroidModal) closePolaroidModal();
+      });
+
+      // ---------- Mode & Customization Controls ----------
+      const btnTreeMode = document.getElementById('btn-tree-mode');
+      const btnScatterMode = document.getElementById('btn-scatter-mode');
+
+      function setSceneMode(newMode) {
+        state.mode = newMode === 'scatter' ? 'scatter' : 'tree';
+        if (state.mode === 'tree') {
+          btnTreeMode.classList.add('active');
+          btnScatterMode.classList.remove('active');
+        } else {
+          btnScatterMode.classList.add('active');
+          btnTreeMode.classList.remove('active');
+        }
+        updateStateBadge();
+      }
+
+      btnTreeMode.addEventListener('click', () => setSceneMode('tree'));
+      btnScatterMode.addEventListener('click', () => setSceneMode('scatter'));
+
+      document.getElementById('btn-view-photos').addEventListener('click', () => {
+        openPolaroidModal(state.activePhotoIndex);
+      });
+
+      // File Upload Handler
+      const photoUploadInput = document.getElementById('photo-upload-input');
+      document.getElementById('btn-upload-photos').addEventListener('click', () => {
+        photoUploadInput.click();
+      });
+
+      photoUploadInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+
+        let loadedCount = 0;
+        const newItems = [];
+
+        files.forEach((file, i) => {
+          if (!file.type.startsWith('image/')) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
+            newItems.push({
+              id: `upload-${Date.now()}-${i}`,
+              caption: cleanName || 'Uploaded Memory',
+              date: 'Uploaded Photo',
+              src: ev.target.result
+            });
+            loadedCount++;
+            if (loadedCount === files.length) {
+              state.memories = [...newItems, ...state.memories];
+              state.activePhotoIndex = 0;
+              rebuildPhotoCards();
+              showToast(`Added ${newItems.length} photo${newItems.length > 1 ? 's' : ''}!`);
+              openPolaroidModal(0);
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+
+        photoUploadInput.value = '';
+      });
+
+      // Add Photo via URL Handler
+      const photoUrlInput = document.getElementById('photo-url-input');
+      const photoCaptionInput = document.getElementById('photo-caption-input');
+
+      document.getElementById('add-photo-url-btn').addEventListener('click', () => {
+        const url = (photoUrlInput.value || '').trim();
+        if (!url) {
+          showToast('Please paste an image URL first.');
+          return;
+        }
+        const caption = (photoCaptionInput.value || '').trim() || 'Holiday Memory';
+        state.memories.unshift({
+          id: `url-${Date.now()}`,
+          caption,
+          date: 'Added via URL',
+          src: url
+        });
+        state.activePhotoIndex = 0;
+        rebuildPhotoCards();
+        photoUrlInput.value = '';
+        photoCaptionInput.value = '';
+        showToast('Photo memory added from URL!');
+        openPolaroidModal(0);
+      });
+
+      // Customize Drawer Controls
+      const customizeDrawer = document.getElementById('customize-drawer');
+      const greetingInput = document.getElementById('greeting-input');
+      const greetingTextEl = document.getElementById('greeting-text');
+
+      document.getElementById('btn-theme-customize').addEventListener('click', () => {
+        customizeDrawer.classList.toggle('hidden');
+      });
+      document.getElementById('close-customize-btn').addEventListener('click', () => {
+        customizeDrawer.classList.add('hidden');
+      });
+
+      greetingInput.addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        state.greeting = val || 'Merry Christmas';
+        greetingTextEl.textContent = state.greeting;
+      });
+
+      const greetingPresets = [
+        'Merry Christmas',
+        'Joyeux Noël',
+        'Winter Wonderland',
+        'Happy Holidays & New Year',
+        'Season of Starlight'
+      ];
+      let presetIdx = 0;
+      document.getElementById('preset-greeting-btn').addEventListener('click', () => {
+        presetIdx = (presetIdx + 1) % greetingPresets.length;
+        const nextGreeting = greetingPresets[presetIdx];
+        greetingInput.value = nextGreeting;
+        state.greeting = nextGreeting;
+        greetingTextEl.textContent = nextGreeting;
+      });
+
+      document.querySelectorAll('.palette-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const palKey = btn.getAttribute('data-palette');
+          state.palette = palKey;
+          applyPalette(palKey);
+
+          document.querySelectorAll('.palette-option').forEach((b) => {
+            b.classList.remove('border-amber-300/60', 'bg-amber-400/15', 'text-amber-100');
+            b.classList.add('border-white/15', 'bg-white/5', 'text-slate-200');
+          });
+          btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-200');
+          btn.classList.add('border-amber-300/60', 'bg-amber-400/15', 'text-amber-100');
+
+          const palName = (palettes[palKey] && palettes[palKey].name) || palKey;
+          showToast(`Theme: ${palName}`);
+        });
+      });
+
+      // ---------- Mouse, Touch & Keyboard Fallbacks ----------
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        state.isDragging = true;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+        state.pointerDownPos = { x: e.clientX, y: e.clientY };
+        container.classList.add('dragging');
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!state.isDragging || state.isPolaroidOpen) return;
+        const dx = e.clientX - state.lastPointerX;
+        const dy = e.clientY - state.lastPointerY;
+        state.lastPointerX = e.clientX;
+        state.lastPointerY = e.clientY;
+
+        state.targetYaw += dx * 0.0075;
+        state.targetPitch = Math.max(-0.45, Math.min(0.65, state.targetPitch + dy * 0.0055));
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!state.isDragging) return;
+        state.isDragging = false;
+        container.classList.remove('dragging');
+
+        const moveDist = Math.hypot(
+          e.clientX - state.pointerDownPos.x,
+          e.clientY - state.pointerDownPos.y
+        );
+        if (moveDist < 7 && !state.isPolaroidOpen) {
+          pickPhotoCardAt(e.clientX, e.clientY);
+        }
+      });
+
+      renderer.domElement.addEventListener('dblclick', () => {
+        setSceneMode(state.mode === 'tree' ? 'scatter' : 'tree');
+      });
+
+      renderer.domElement.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          state.targetZoom = Math.max(8.5, Math.min(24.0, state.targetZoom + e.deltaY * 0.008));
+        },
+        { passive: false }
+      );
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+          return;
+        }
+        if (e.key === 'Escape' && state.isPolaroidOpen) {
+          closePolaroidModal();
+        } else if (state.isPolaroidOpen && e.key === 'ArrowRight') {
+          cyclePolaroidPhoto(1);
+        } else if (state.isPolaroidOpen && e.key === 'ArrowLeft') {
+          cyclePolaroidPhoto(-1);
+        } else if (!state.isPolaroidOpen && e.key === ' ') {
+          e.preventDefault();
+          setSceneMode(state.mode === 'tree' ? 'scatter' : 'tree');
+        }
+      });
+
+      // ---------- Optional Webcam Hand Tracking (MediaPipe Hands) ----------
+      const btnWebcam = document.getElementById('btn-webcam');
+      const webcamBox = document.getElementById('webcam-box');
+      const webcamVideo = document.getElementById('webcam-video');
+      const gestureReadout = document.getElementById('gesture-readout');
+      const hudHandRoleLabel = document.getElementById('hud-hand-role-label');
+      const hudSceneHandStatus = document.getElementById('hud-scene-hand-status');
+      const hudPhotoHandStatus = document.getElementById('hud-photo-hand-status');
+
+      let mpCamera = null;
+      let mpHands = null;
+      let webcamStream = null;
+
+      function setPhotoHandSide(side) {
+        state.photoHandSide = side === 'Right' ? 'Right' : 'Left';
+        const isLeft = state.photoHandSide === 'Left';
+
+        if (hudHandRoleLabel) {
+          hudHandRoleLabel.textContent = isLeft ? 'Tay ảnh: Tay trái' : 'Tay ảnh: Tay phải';
+        }
+
+        document.querySelectorAll('.hand-role-option').forEach((btn) => {
+          const btnSide = btn.getAttribute('data-photo-hand');
+          if (btnSide === state.photoHandSide) {
+            btn.classList.remove('border-white/15', 'bg-white/5', 'text-slate-200');
+            btn.classList.add('border-amber-300/60', 'bg-amber-400/15', 'text-amber-100');
+          } else {
+            btn.classList.remove('border-amber-300/60', 'bg-amber-400/15', 'text-amber-100');
+            btn.classList.add('border-white/15', 'bg-white/5', 'text-slate-200');
+          }
+        });
+
+        showToast(
+          isLeft
+            ? 'Tay trái: Chụm mở / Thả đóng ảnh · Tay phải: Xoay & cây'
+            : 'Tay phải: Chụm mở / Thả đóng ảnh · Tay trái: Xoay & cây'
+        );
+      }
+
+      document.getElementById('hud-swap-hands-btn').addEventListener('click', () => {
+        setPhotoHandSide(state.photoHandSide === 'Left' ? 'Right' : 'Left');
+      });
+
+      document.querySelectorAll('.hand-role-option').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setPhotoHandSide(btn.getAttribute('data-photo-hand'));
+        });
+      });
+
+      function classifyHandLandmarks(landmarks) {
+        const wrist = landmarks[0];
+        const thumbTip = landmarks[4];
+        const indexTip = landmarks[8];
+        const middleTip = landmarks[12];
+        const ringTip = landmarks[16];
+        const pinkyTip = landmarks[20];
+
+        // Normalize pinch distance by hand scale (wrist to middle MCP) so distance from camera works reliably
+        const handScale = Math.max(
+          0.06,
+          Math.hypot(landmarks[9].x - wrist.x, landmarks[9].y - wrist.y)
+        );
+        const pinchRatio =
+          Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y) / handScale;
+
+        // Hysteresis thresholds: pinch starts under 0.34, releases above 0.48
+        if (pinchRatio < 0.34) return 'pinch';
+
+        const fingerTips = [indexTip, middleTip, ringTip, pinkyTip];
+        const fingerBases = [landmarks[5], landmarks[9], landmarks[13], landmarks[17]];
+
+        let extendedCount = 0;
+        for (let i = 0; i < 4; i++) {
+          const distTip = Math.hypot(fingerTips[i].x - wrist.x, fingerTips[i].y - wrist.y);
+          const distBase = Math.hypot(fingerBases[i].x - wrist.x, fingerBases[i].y - wrist.y);
+          if (distTip > distBase * 1.25) extendedCount++;
+        }
+
+        if (extendedCount >= 4) return 'open';
+        if (extendedCount <= 1) return 'fist';
+        if (pinchRatio > 0.48) return 'release';
+        return 'neutral';
+      }
+
+      // Convert MediaPipe handedness to user's actual physical hand in mirror view
+      function resolveUserPhysicalHand(handednessEntry, landmarks) {
+        const label = handednessEntry && handednessEntry.label;
+        if (label === 'Left' || label === 'Right') {
+          // MediaPipe reports handedness from raw (unmirrored) camera perspective, which matches mirrored user left/right
+          return label;
+        }
+        // Fallback by horizontal position in frame (mirrored: x > 0.5 is user's Left hand)
+        return landmarks[9].x >= 0.5 ? 'Left' : 'Right';
+      }
+
+      function findNearestOrbitingPhotoIndex() {
+        if (!photoCardEntries.length) return 0;
+        let bestIdx = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < photoCardEntries.length; i++) {
+          const d = photoCardEntries[i].holder.position.distanceTo(camera.position);
+          if (d < minDist) {
+            minDist = d;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      }
+
+      async function startWebcamTracking() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Webcam unsupported here. Drag/scroll or use buttons anytime.');
+          return;
+        }
+        if (typeof window.Hands === 'undefined' || typeof window.Camera === 'undefined') {
+          showToast('Gesture script unavailable. Use mouse/touch or mode buttons.');
+          return;
+        }
+
+        try {
+          btnWebcam.classList.add('active');
+          webcamBox.classList.add('visible');
+          gestureReadout.textContent = 'Đang bật camera...';
+
+          webcamStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 320, height: 240, facingMode: 'user' },
+            audio: false
+          });
+          webcamVideo.srcObject = webcamStream;
+          await webcamVideo.play();
+
+          mpHands = new window.Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+
+          mpHands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+
+          mpHands.onResults((results) => {
+            if (!state.webcamEnabled) return;
+            const handsList = results.multiHandLandmarks || [];
+            const handednessList = results.multiHandedness || [];
+
+            if (!handsList.length) {
+              gestureReadout.textContent = 'Chưa thấy bàn tay';
+              hudSceneHandStatus.textContent = '🎄 Tay cây: Chờ bàn tay...';
+              hudPhotoHandStatus.textContent = '🖼️ Tay ảnh: Chụm mở / Thả đóng';
+              return;
+            }
+
+            let sceneHandLm = null;
+            let photoHandLm = null;
+
+            for (let i = 0; i < handsList.length; i++) {
+              const lm = handsList[i];
+              const side = resolveUserPhysicalHand(handednessList[i], lm);
+              if (side === state.photoHandSide && !photoHandLm) {
+                photoHandLm = lm;
+              } else if (!sceneHandLm) {
+                sceneHandLm = lm;
+              }
+            }
+
+            // If only 1 hand is visible and it matches the photo hand role, keep scene hand null so roles stay strictly separated
+            const activeCount = (sceneHandLm ? 1 : 0) + (photoHandLm ? 1 : 0);
+            gestureReadout.textContent = `Đang nhận diện ${activeCount} tay`;
+
+            // 1. Primary / Scene Hand: Orbit + Tree (Fist) / Galaxy (Open Palm)
+            if (sceneHandLm) {
+              const palmCenter = sceneHandLm[9];
+              const normX = 0.5 - palmCenter.x;
+              const normY = palmCenter.y - 0.5;
+              state.targetYaw += normX * 0.065;
+              state.targetPitch = Math.max(-0.4, Math.min(0.6, normY * 0.9));
+
+              const sceneGesture = classifyHandLandmarks(sceneHandLm);
+              const now = performance.now();
+
+              if (sceneGesture === 'open') {
+                hudSceneHandStatus.textContent = '🎄 Tay cây: ✋ Xòe → Ngân hà';
+                if (state.mode !== 'scatter' && now - state.lastGestureActionTime > 550) {
+                  state.lastGestureActionTime = now;
+                  setSceneMode('scatter');
+                }
+              } else if (sceneGesture === 'fist') {
+                hudSceneHandStatus.textContent = '🎄 Tay cây: ✊ Nắm → Cây thông';
+                if (state.mode !== 'tree' && now - state.lastGestureActionTime > 550) {
+                  state.lastGestureActionTime = now;
+                  setSceneMode('tree');
+                }
+              } else {
+                hudSceneHandStatus.textContent = '🎄 Tay cây: 🖐️ Đang xoay 3D';
+              }
+            } else {
+              hudSceneHandStatus.textContent =
+                state.photoHandSide === 'Left'
+                  ? '🎄 Tay phải: Đưa tay để xoay/cây'
+                  : '🎄 Tay trái: Đưa tay để xoay/cây';
+            }
+
+            // 2. Secondary / Photo Hand: Pinch to Open Polaroid, Release/Spread/Fist to Close Polaroid
+            if (photoHandLm) {
+              const photoGesture = classifyHandLandmarks(photoHandLm);
+
+              if (photoGesture === 'pinch') {
+                hudPhotoHandStatus.textContent = '🖼️ Tay ảnh: 👌 Chụm → Mở ảnh';
+                if (!state.isPolaroidOpen) {
+                  state.isPinchHoldingPhoto = true;
+                  const nearestIdx = findNearestOrbitingPhotoIndex();
+                  openPolaroidModal(nearestIdx);
+                }
+              } else if (
+                photoGesture === 'open' ||
+                photoGesture === 'fist' ||
+                photoGesture === 'release'
+              ) {
+                hudPhotoHandStatus.textContent =
+                  photoGesture === 'fist'
+                    ? '🖼️ Tay ảnh: ✊ Nắm → Đóng ảnh'
+                    : '🖼️ Tay ảnh: 🖐️ Thả → Đóng ảnh';
+                if (state.isPolaroidOpen && state.isPinchHoldingPhoto) {
+                  state.isPinchHoldingPhoto = false;
+                  closePolaroidModal();
+                }
+              } else {
+                hudPhotoHandStatus.textContent = state.isPolaroidOpen
+                  ? '🖼️ Tay ảnh: Giữ chụm để xem'
+                  : '🖼️ Tay ảnh: Chụm ngón để mở';
+              }
+            } else {
+              hudPhotoHandStatus.textContent =
+                state.photoHandSide === 'Left'
+                  ? '🖼️ Tay trái: Chụm mở / Thả đóng'
+                  : '🖼️ Tay phải: Chụm mở / Thả đóng';
+            }
+          });
+
+          mpCamera = new window.Camera(webcamVideo, {
+            onFrame: async () => {
+              if (state.webcamEnabled && mpHands) {
+                try {
+                  await mpHands.send({ image: webcamVideo });
+                } catch (_) {}
+              }
+            },
+            width: 320,
+            height: 240
+          });
+
+          state.webcamEnabled = true;
+          await mpCamera.start();
+          showToast('Đã bật nhận diện 2 tay: 1 tay cây/xoay, 1 tay chụm mở - thả đóng ảnh!');
+        } catch (_) {
+          stopWebcamTracking(false);
+          showToast('Không thể bật webcam. Bạn vẫn có thể thao tác bằng chuột/cảm ứng.');
+        }
+      }
+
+      function stopWebcamTracking(showMsg = true) {
+        state.webcamEnabled = false;
+        state.isPinchHoldingPhoto = false;
+        btnWebcam.classList.remove('active');
+        webcamBox.classList.remove('visible');
+
+        try {
+          if (mpCamera && typeof mpCamera.stop === 'function') mpCamera.stop();
+        } catch (_) {}
+
+        if (webcamStream) {
+          webcamStream.getTracks().forEach((t) => t.stop());
+          webcamStream = null;
+        }
+        if (showMsg) showToast('Hand gesture tracking off');
+      }
+
+      btnWebcam.addEventListener('click', () => {
+        if (state.webcamEnabled) stopWebcamTracking(true);
+        else startWebcamTracking();
+      });
+
+      document.getElementById('close-webcam-btn').addEventListener('click', () => {
+        stopWebcamTracking(true);
+      });
+
+      // ---------- Resize & Animation Loop ----------
+      function handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      }
+      window.addEventListener('resize', handleResize);
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+
+        // Smooth transition between Tree (0) and Scattered Galaxy (1)
+        const targetScatter = state.mode === 'scatter' ? 1.0 : 0.0;
+        state.scatterFactor += (targetScatter - state.scatterFactor) * 0.055;
+        const sf = state.scatterFactor;
+
+        // Smooth transition for Zoomed Photo state (0 -> 1 when modal opens)
+        const targetZoomState = state.isPolaroidOpen ? 1.0 : 0.0;
+        state.zoomFactor += (targetZoomState - state.zoomFactor) * 0.08;
+
+        if (!state.isDragging && !state.isPolaroidOpen) {
+          state.targetYaw += 0.0024;
+        }
+
+        state.currentYaw += (state.targetYaw - state.currentYaw) * 0.08;
+        state.currentPitch += (state.targetPitch - state.currentPitch) * 0.08;
+
+        const effectiveZoom = state.currentZoom + state.zoomFactor * 3.5;
+        state.targetZoom += (state.targetZoom - state.targetZoom);
+        state.currentZoom += (state.targetZoom - state.currentZoom) * 0.08;
+
+        camera.position.x = Math.sin(state.currentYaw) * Math.cos(state.currentPitch) * effectiveZoom;
+        camera.position.y = Math.sin(state.currentPitch) * effectiveZoom + 0.4;
+        camera.position.z = Math.cos(state.currentYaw) * Math.cos(state.currentPitch) * effectiveZoom;
+        camera.lookAt(0, 0.35, 0);
+
+        // Update 3D tree particles
+        const posAttr = particleGeometry.attributes.position;
+        const arr = posAttr.array;
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const i3 = i * 3;
+          const tx = treePositions[i3];
+          const ty = treePositions[i3 + 1];
+          const tz = treePositions[i3 + 2];
+
+          const sx = scatterPositions[i3];
+          const sy = scatterPositions[i3 + 1];
+          const sz = scatterPositions[i3 + 2];
+
+          const phase = particlePhases[i];
+          const shimmer = Math.sin(elapsed * 2.2 + phase) * 0.035;
+
+          arr[i3] = tx + (sx - tx) * sf + shimmer;
+          arr[i3 + 1] = ty + (sy - ty) * sf + Math.cos(elapsed * 1.8 + phase) * 0.035;
+          arr[i3 + 2] = tz + (sz - tz) * sf;
+        }
+        posAttr.needsUpdate = true;
+
+        // Update ornaments
+        for (let i = 0; i < ornamentData.length; i++) {
+          const od = ornamentData[i];
+          const mesh = ornamentMeshes[i];
+          mesh.position.lerpVectors(od.treePos, od.scatterPos, sf);
+          mesh.position.y += Math.sin(elapsed * 2.0 + od.phase) * 0.025;
+        }
+
+        // Update star topper
+        starMesh.position.lerpVectors(starTreePos, starScatterPos, sf);
+        starMesh.position.y += Math.sin(elapsed * 2.4) * 0.06;
+        starMesh.rotation.y = elapsed * 1.1;
+
+        // Update orbiting photo memory cards (zoom active card forward when modal is open)
+        for (let i = 0; i < photoCardEntries.length; i++) {
+          const entry = photoCardEntries[i];
+          const isSelected = i === state.activePhotoIndex;
+          const orbitAngle = elapsed * 0.34 + entry.angleOffset;
+          const baseRadius = entry.orbitRadius + sf * 2.5;
+
+          let bx = Math.cos(orbitAngle) * baseRadius;
+          let bz = Math.sin(orbitAngle) * baseRadius;
+          let by =
+            entry.heightOffset * (1 - sf * 0.35) +
+            Math.sin(elapsed * 1.6 + entry.angleOffset) * 0.22;
+
+          let scaleTarget = 1.0;
+
+          if (state.isPolaroidOpen && isSelected) {
+            // Zoom forward toward camera line of sight
+            const forwardDir = new THREE.Vector3();
+            camera.getWorldDirection(forwardDir);
+            const focusPos = camera.position.clone().addScaledVector(forwardDir, 5.2);
+            bx += (focusPos.x - bx) * state.zoomFactor;
+            by += (focusPos.y - by) * state.zoomFactor;
+            bz += (focusPos.z - bz) * state.zoomFactor;
+            scaleTarget = 1.0 + state.zoomFactor * 0.65;
+          }
+
+          entry.holder.position.set(bx, by, bz);
+          entry.holder.scale.setScalar(scaleTarget);
+          entry.holder.lookAt(camera.position);
+        }
+
+        // Gentle space starfield drift
+        starfieldPoints.rotation.y = elapsed * 0.022;
+        starfieldPoints.position.y = Math.sin(elapsed * 0.4) * 0.22;
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('load', () => {
+        handleResize();
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
